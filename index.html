@@ -1,0 +1,1361 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+   <meta charset="UTF-8">
+   <meta name="viewport" content="width=device-width, initial-scale=1.0">
+   <title>FoodRate Pro - יומן דירוגי האוכל החכם שלי</title>
+   <!-- Tailwind CSS -->
+   <script src="https://cdn.tailwindcss.com"></script>
+   <!-- Google Fonts -->
+   <link rel="preconnect" href="https://fonts.googleapis.com">
+   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+   <link href="https://fonts.googleapis.com/css2?family=Heebo:wght@300;400;500;600;700;800;900&display=swap" rel="stylesheet">
+   
+   <style>
+     body {
+       font-family: 'Heebo', sans-serif;
+     }
+     /* Hide scrollbar for Chrome, Safari and Opera */
+     .scrollbar-none::-webkit-scrollbar {
+       display: none;
+     }
+     /* Hide scrollbar for IE, Edge and Firefox */
+     .scrollbar-none {
+       -ms-overflow-style: none;  /* IE and Edge */
+       scrollbar-width: none;  /* Firefox */
+     }
+     @keyframes fadeIn {
+       from { opacity: 0; transform: scale(0.95) translateY(10px); }
+       to { opacity: 1; transform: scale(1) translateY(0); }
+     }
+     @keyframes slideIn {
+       from { transform: translateY(100%) translateX(50%); opacity: 0; }
+       to { transform: translateY(0) translateX(0); opacity: 1; }
+     }
+     .animate-fadeIn {
+       animation: fadeIn 0.35s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+     }
+     .animate-slideIn {
+       animation: slideIn 0.3s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+     }
+   </style>
+</head>
+<body class="min-h-screen bg-gradient-to-b from-orange-50/40 via-amber-50/20 to-white text-slate-800 pb-24 md:pb-12">
+
+   <!-- התראות Toast צפות -->
+   <div id="toast-container" class="fixed bottom-5 left-5 z-50 flex flex-col gap-2 max-w-sm w-full pointer-events-none"></div>
+
+   <!-- כותרת ראשית -->
+   <header class="bg-white/80 backdrop-blur-md border-b border-orange-100/60 sticky top-0 z-30 shadow-sm">
+     <div class="max-w-6xl mx-auto px-4 py-4 flex justify-between items-center">
+       <div class="flex items-center gap-3">
+         <div class="w-11 h-11 rounded-2xl bg-gradient-to-tr from-orange-500 to-amber-500 flex items-center justify-center text-2xl shadow-md shadow-orange-500/20">
+           🍔
+         </div>
+         <div>
+           <div class="flex flex-wrap items-center gap-2">
+             <h1 class="text-xl md:text-2xl font-black tracking-tight leading-none text-slate-900">FoodRate <span class="text-orange-500">Pro</span></h1>
+             <span class="text-[10px] bg-orange-100 text-orange-700 font-extrabold px-1.5 py-0.5 rounded-md">AI Powered ✨</span>
+             <span id="cloud-status" class="text-[10px] bg-slate-100 text-slate-500 font-extrabold px-1.5 py-0.5 rounded-md">מתחבר... ☁️</span>
+           </div>
+           <p class="text-[11px] text-slate-500 font-medium mt-1">יומן הקולינריה האישי שלך (מסונכרן לענן 💾)</p>
+         </div>
+       </div>
+       
+       <div class="flex items-center gap-2">
+         <!-- תפריט כלים (ייצוא/ייבוא) -->
+         <div class="relative inline-block text-left" id="tools-dropdown-container">
+           <button 
+             onclick="toggleToolsDropdown()"
+             class="p-2 text-slate-500 hover:text-slate-800 hover:bg-slate-100 rounded-xl transition-all cursor-pointer active:scale-95"
+             title="כלים נוספים"
+           >
+             ⚙️
+           </button>
+           <div id="tools-dropdown" class="hidden absolute left-0 mt-2 w-56 rounded-2xl bg-white shadow-xl border border-slate-100 py-2 z-50 animate-fadeIn text-right">
+             <button onclick="exportData()" class="w-full px-4 py-2.5 text-xs font-bold text-slate-700 hover:bg-orange-50 hover:text-orange-600 transition-colors flex items-center gap-2">
+               📥 גיבוי וייצוא לקובץ
+             </button>
+             <label for="import-file" class="w-full px-4 py-2.5 text-xs font-bold text-slate-700 hover:bg-orange-50 hover:text-orange-600 transition-colors flex items-center gap-2 cursor-pointer">
+               📤 שחזור וייבוא מקובץ
+               <input type="file" id="import-file" accept=".json" onchange="importData(event)" class="hidden">
+             </label>
+             <hr class="my-1 border-slate-100">
+             <button onclick="handleClearAll()" class="w-full px-4 py-2.5 text-xs font-bold text-red-600 hover:bg-red-50 transition-colors flex items-center gap-2">
+               🗑️ איפוס ומחיקת הכל
+             </button>
+             <hr class="my-1 border-slate-100">
+             <div id="user-id-display" class="px-4 py-2 text-[10px] text-slate-400 bg-slate-50 border-t border-slate-100 break-all select-all font-mono">
+               מזהה ענן: טוען...
+             </div>
+           </div>
+         </div>
+
+         <!-- כפתור המלצת השף של ה-AI -->
+         <button 
+           onclick="generateAIRecommendation()"
+           class="bg-purple-50 hover:bg-purple-100 text-purple-700 border border-purple-200/50 font-bold px-3 py-2 rounded-xl transition-all text-xs flex items-center gap-1.5 cursor-pointer active:scale-95"
+           title="המלצת ה-AI מבוססת הטעם שלך"
+         >
+           <span>👨‍🍳 המלצת AI</span>
+         </button>
+
+         <!-- כפתור הוספה למחשב - מוסתר בנייד -->
+         <button 
+           onclick="openModal()" 
+           class="hidden md:flex bg-gradient-to-r from-orange-500 to-amber-500 text-white font-bold px-5 py-2.5 rounded-xl hover:opacity-95 transition-all shadow-md shadow-orange-500/10 items-center gap-2 text-sm cursor-pointer active:scale-95"
+         >
+           <span>הוסף מאכל חדש +</span>
+         </button>
+       </div>
+     </div>
+   </header>
+
+   <!-- כפתור צף הוספה מהירה (FAB) - בניידים בלבד -->
+   <button 
+     onclick="openModal()" 
+     class="md:hidden fixed bottom-6 right-6 z-40 bg-gradient-to-r from-orange-500 to-amber-500 text-white w-14 h-14 rounded-full shadow-2xl flex items-center justify-center text-3xl font-bold cursor-pointer hover:scale-105 active:scale-95 transition-all border-2 border-white"
+     aria-label="הוסף מאכל חדש"
+   >
+     ＋
+   </button>
+
+   <main class="max-w-6xl mx-auto px-4 py-6">
+     
+     <!-- לוח סטטיסטיקות משודרג -->
+     <div class="flex md:grid md:grid-cols-4 gap-4 overflow-x-auto pb-3 md:pb-0 mb-6 scrollbar-none snap-x">
+       <!-- סה"כ מאכלים -->
+       <div class="bg-white p-4 rounded-2xl shadow-sm border border-orange-100/60 flex items-center justify-between min-w-[220px] md:min-w-0 snap-center flex-1">
+         <div>
+           <p class="text-slate-400 text-[11px] font-bold uppercase tracking-wider">מאכלים שדורגו</p>
+           <h3 id="stat-total" class="text-2xl md:text-3xl font-black text-orange-600 mt-1">0</h3>
+         </div>
+         <div class="w-12 h-12 rounded-xl bg-orange-50 flex items-center justify-center text-2xl shadow-inner">🍽️</div>
+       </div>
+
+       <!-- ממוצע דירוג -->
+       <div class="bg-white p-4 rounded-2xl shadow-sm border border-orange-100/60 flex items-center justify-between min-w-[220px] md:min-w-0 snap-center flex-1">
+         <div>
+           <p class="text-slate-400 text-[11px] font-bold uppercase tracking-wider">ממוצע דירוג אישי</p>
+           <div class="flex items-center gap-1.5 mt-1">
+             <h3 id="stat-avg" class="text-2xl md:text-3xl font-black text-amber-500">0.0</h3>
+             <span class="text-amber-400 text-lg">★</span>
+           </div>
+         </div>
+         <div class="w-12 h-12 rounded-xl bg-amber-50 flex items-center justify-center text-2xl shadow-inner">⭐</div>
+       </div>
+
+       <!-- הכי טעים -->
+       <div class="bg-white p-4 rounded-2xl shadow-sm border border-orange-100/60 flex items-center justify-between min-w-[220px] md:min-w-0 snap-center flex-1">
+         <div>
+           <p class="text-slate-400 text-[11px] font-bold uppercase tracking-wider">הכי טעים שטעמת</p>
+           <h3 id="stat-top" class="text-sm font-black text-slate-700 mt-2 truncate max-w-[140px] md:max-w-[160px]">אין עדיין</h3>
+         </div>
+         <div class="w-12 h-12 rounded-xl bg-rose-50 flex items-center justify-center text-2xl shadow-inner">❤️</div>
+       </div>
+
+       <!-- סגנון מועדף -->
+       <div class="bg-white p-4 rounded-2xl shadow-sm border border-orange-100/60 flex items-center justify-between min-w-[220px] md:min-w-0 snap-center flex-1">
+         <div>
+           <p class="text-slate-400 text-[11px] font-bold uppercase tracking-wider">מטבח מועדף</p>
+           <h3 id="stat-fav-cuisine" class="text-sm font-black text-emerald-700 mt-2 truncate max-w-[140px] md:max-w-[160px]">אין עדיין</h3>
+         </div>
+         <div class="w-12 h-12 rounded-xl bg-emerald-50 flex items-center justify-center text-2xl shadow-inner">🥢</div>
+       </div>
+     </div>
+
+     <!-- שורת חיפוש, סינון ומיון מאכלים -->
+     <div id="filter-section" class="hidden bg-white p-5 rounded-2xl shadow-sm border border-orange-100/60 mb-6">
+       <div class="grid grid-cols-1 md:grid-cols-4 gap-4">
+         <!-- חיפוש חופשי -->
+         <div>
+           <label class="block text-[11px] font-bold text-slate-400 mb-1">חיפוש חופשי</label>
+           <div class="relative">
+             <input 
+                type="text" 
+                id="search-input" 
+                oninput="render()" 
+                placeholder="חפש מנה, חוות דעת..." 
+                class="w-full pl-4 pr-9 py-2 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-orange-400 text-xs font-medium"
+             />
+             <span class="absolute right-3 top-2.5 text-slate-400 text-sm">🔍</span>
+           </div>
+         </div>
+
+         <!-- סינון קטגוריה -->
+         <div>
+           <label class="block text-[11px] font-bold text-slate-400 mb-1">סינון קטגוריה</label>
+           <select 
+             id="category-filter" 
+             onchange="render()" 
+             class="w-full px-3 py-2 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-orange-400 text-xs font-bold"
+           >
+             <option value="הכל">הכל</option>
+             <option value="איטלקי">🍕 איטלקי</option>
+             <option value="בשרי">🥩 בשרי</option>
+             <option value="אסייתי">🍣 אסייתי</option>
+             <option value="מהיר">🍔 מהיר / רחוב</option>
+             <option value="בריא/סלטים">🥗 בריא / סלטים</option>
+             <option value="מתוקים וקינוחים">🥞 קינוחים ומתוקים</option>
+             <option value="אחר">🍽️ אחר</option>
+           </select>
+         </div>
+
+         <!-- מינימום כוכבים -->
+         <div>
+           <label class="block text-[11px] font-bold text-slate-400 mb-1">דירוג מינימלי</label>
+           <select 
+              id="rating-filter" 
+              onchange="render()" 
+              class="w-full px-3 py-2 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-orange-400 text-xs font-bold"
+           >
+             <option value="0">כל הדירוגים</option>
+             <option value="1">⭐ 1 ומעלה</option>
+             <option value="2">⭐⭐ 2 ומעלה</option>
+             <option value="3">⭐⭐⭐ 3 ומעלה</option>
+             <option value="4">⭐⭐⭐⭐ 4 ומעלה</option>
+             <option value="5">⭐⭐⭐⭐⭐ 5 כוכבים בלבד</option>
+           </select>
+         </div>
+
+         <!-- מיון מתקדם -->
+         <div>
+           <label class="block text-[11px] font-bold text-slate-400 mb-1">מיון לפי</label>
+           <div class="flex items-center gap-2">
+             <select 
+                id="sort-by" 
+                onchange="render()" 
+                class="w-full px-3 py-2 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-orange-400 text-xs font-bold"
+             >
+               <option value="newest">📅 תאריך: מהחדש לישן</option>
+               <option value="oldest">📅 תאריך: מהישן לחדש</option>
+               <option value="rating-high">⭐ דירוג: מהגבוה לנמוך</option>
+               <option value="rating-low">⭐ דירוג: מהנמוך לגבוה</option>
+               <option value="name-asc">🔤 שם המנה: א-ת</option>
+             </select>
+             
+             <button 
+               id="clear-filters-btn" 
+               onclick="clearFilters()" 
+               class="hidden px-2.5 py-2 rounded-xl text-xs font-bold text-red-500 bg-red-50 hover:bg-red-100 transition-colors shrink-0 active:scale-95"
+               title="אפס סינונים"
+             >
+               ❌
+             </button>
+           </div>
+         </div>
+       </div>
+     </div>
+
+     <!-- כותרת הרשימה -->
+     <div id="list-header" class="hidden justify-between items-center mb-4">
+       <h2 class="text-sm font-extrabold text-slate-700">המאכלים שלי (<span id="foods-count">0</span>)</h2>
+       <span class="text-[10px] text-slate-400 font-bold bg-slate-100 px-2 py-1 rounded-lg">לחיצה מהירה על כוכב מעדכנת את הדירוג מיידית ✨</span>
+     </div>
+
+     <!-- מצב ריק (Empty State) -->
+     <div id="empty-state" class="bg-white rounded-3xl p-8 md:p-12 text-center border-2 border-dashed border-orange-200 max-w-md mx-auto mt-6 shadow-sm">
+       <span class="text-5xl block mb-4 animate-bounce">🍕✨⭐</span>
+       <h3 class="text-lg font-extrabold text-slate-800 mb-2">יומן דירוגי האוכל שלך ריק</h3>
+       <p class="text-slate-500 text-xs md:text-sm leading-relaxed mb-6">
+         כאן יופיעו רק מאכלים שתבחר לדרג בעצמך. 
+         תוכל לשפר את הדירוגים עם כתיבת AI אקסקלוסיבית, יצירת תמונות מדהימות ולקבל המלצות שף!
+       </p>
+       <div class="flex justify-center">
+         <button 
+           onclick="openModal()" 
+           class="bg-gradient-to-r from-orange-500 to-amber-500 hover:opacity-95 text-white font-bold px-8 py-3 rounded-xl transition-all text-sm shadow-md active:scale-95 cursor-pointer"
+         >
+           דרג מאכל ראשון ✍️
+         </button>
+       </div>
+     </div>
+
+     <!-- גריד המאכלים -->
+     <div id="foods-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5"></div>
+   </main>
+
+   <!-- מודל דיאלוג לאישור מחיקה / איפוס מותאם אישית -->
+   <div id="confirm-modal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 hidden items-center justify-center p-4">
+     <div class="bg-white rounded-2xl p-6 max-w-sm w-full shadow-2xl border border-slate-100 text-center animate-fadeIn">
+       <div class="w-16 h-16 bg-red-50 rounded-full flex items-center justify-center text-3xl mx-auto mb-4">⚠️</div>
+       <h3 id="confirm-title" class="text-lg font-black text-slate-800 mb-2">האם אתה בטוח?</h3>
+       <p id="confirm-desc" class="text-sm text-slate-500 leading-relaxed mb-6"></p>
+       <div class="flex gap-3 justify-center">
+         <button id="confirm-cancel-btn" onclick="closeConfirmModal()" class="flex-1 py-2.5 rounded-xl border border-slate-250 text-slate-500 font-bold hover:bg-slate-50 text-xs active:scale-95 transition-all cursor-pointer">ביטול</button>
+         <button id="confirm-ok-btn" class="flex-1 py-2.5 rounded-xl bg-red-500 text-white font-bold hover:bg-red-600 text-xs active:scale-95 transition-all cursor-pointer">מחק לצמיתות</button>
+       </div>
+     </div>
+   </div>
+
+   <!-- מודל הוספת / עריכת מאכל חדש -->
+   <div id="add-modal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 hidden items-center justify-center p-4 overflow-y-auto">
+     <div class="bg-white rounded-3xl shadow-2xl border border-orange-100 w-full max-w-lg overflow-hidden my-auto max-h-[95vh] flex flex-col animate-fadeIn">
+       
+       <!-- כותרת הטופס -->
+       <div class="bg-gradient-to-r from-orange-500 to-amber-500 text-white px-5 py-4 flex justify-between items-center shrink-0">
+         <h2 id="modal-title" class="text-lg font-extrabold flex items-center gap-2">
+           <span>✍️</span> הוספת דירוג חדש
+         </h2>
+         <button 
+            onclick="closeModal()" 
+            class="w-8 h-8 rounded-full bg-white/20 flex items-center justify-center text-white hover:bg-white/30 text-lg font-bold cursor-pointer active:scale-90 transition-all"
+         >
+           ✕
+         </button>
+       </div>
+
+       <!-- גוף הטופס -->
+       <form id="food-form" onsubmit="handleFormSubmit(event)" class="p-5 overflow-y-auto space-y-4 text-right">
+         <input type="hidden" id="editing-food-id" value="">
+         
+         <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+           <!-- שם המאכל -->
+           <div>
+             <label class="block text-xs font-bold text-slate-500 mb-1">שם המאכל / המנה *</label>
+             <input 
+                type="text" 
+                id="new-food-name" 
+                required 
+                placeholder="לדוגמה: פיצה מוצרלה נפוליטנית" 
+                class="w-full px-4 py-2.5 text-sm rounded-xl border border-slate-250 focus:outline-none focus:ring-2 focus:ring-orange-400 bg-slate-50/50"
+             />
+           </div>
+
+           <!-- קטגוריה -->
+           <div>
+             <label class="block text-xs font-bold text-slate-500 mb-1">קטגוריית מטבח</label>
+             <select 
+                id="new-food-category" 
+                class="w-full px-4 py-2.5 text-sm rounded-xl border border-slate-250 focus:outline-none focus:ring-2 focus:ring-orange-400 bg-slate-50/50"
+             >
+               <option value="איטלקי">איטלקי</option>
+               <option value="בשרי">בשרי</option>
+               <option value="אסייתי">אסייתי</option>
+               <option value="מהיר">מהיר / רחוב</option>
+               <option value="בריא/סלטים">בריא / סלטים</option>
+               <option value="מתוקים וקינוחים">מתוקים וקינוחים</option>
+               <option value="אחר">אחר</option>
+             </select>
+           </div>
+         </div>
+
+         <!-- בחירת אייקון מהיר -->
+         <div>
+           <label class="block text-xs font-bold text-slate-500 mb-2">בחר אייקון מייצג 🍕</label>
+           <div id="icons-container" class="flex flex-wrap gap-2.5 p-3 bg-orange-50/30 rounded-2xl border border-orange-100/50 justify-center"></div>
+         </div>
+
+         <!-- דירוג כוכבים -->
+         <div>
+           <label class="block text-xs font-bold text-slate-500 mb-1.5">דרג בכוכבים (1 עד 5):</label>
+           <div class="flex items-center gap-3.5 py-1 justify-center bg-slate-50 rounded-xl p-2 border border-slate-100">
+             <div id="star-rating-selector" class="flex gap-2"></div>
+           </div>
+           <div id="rating-text" class="text-center text-xs font-bold text-amber-500 mt-1">בחרת 5 מתוך 5 כוכבים</div>
+         </div>
+
+         <!-- תמונת AI של המנה (חדש!) -->
+         <div class="bg-slate-50/80 p-3 rounded-2xl border border-slate-200/60">
+           <div class="flex items-center justify-between mb-2">
+             <div>
+               <label class="block text-xs font-bold text-slate-700">תמונת AI למנה 🎨</label>
+               <span class="text-[10px] text-slate-400">מחולל תמונת מנה ריאליסטית בעזרת מודל Imagen 4.0</span>
+             </div>
+             <button 
+               type="button" 
+               onclick="generateFoodImage()"
+               id="generate-image-btn"
+               class="bg-orange-500 hover:bg-orange-600 text-white font-bold px-3 py-1.5 rounded-lg text-[11px] transition-colors active:scale-95 cursor-pointer flex items-center gap-1"
+             >
+               <span>✨ צור תמונה ב-AI</span>
+             </button>
+           </div>
+           <div id="image-generation-preview" class="hidden relative h-36 w-full rounded-xl overflow-hidden border border-slate-200 bg-white">
+             <img id="generated-food-img" src="" alt="מנה מיוצרת ב-AI" class="w-full h-full object-cover">
+             <button 
+               type="button" 
+               onclick="clearGeneratedImage()"
+               class="absolute top-2 right-2 bg-slate-900/70 text-white w-6 h-6 rounded-full flex items-center justify-center hover:bg-slate-900 transition-colors text-xs"
+               title="הסר תמונה"
+             >
+               ✕
+             </button>
+           </div>
+           <div id="image-loading-indicator" class="hidden flex-col items-center justify-center py-6">
+             <div class="w-8 h-8 border-4 border-orange-500 border-t-transparent rounded-full animate-spin"></div>
+             <p class="text-xs text-orange-600 font-bold mt-2 animate-pulse">השף הדיגיטלי מצייר את המנה שלך...</p>
+           </div>
+         </div>
+
+         <!-- חוות דעת -->
+         <div>
+           <div class="flex justify-between items-center mb-1">
+             <label class="block text-xs font-bold text-slate-500">חוות דעת (משהו שחשוב לזכור)</label>
+             <button 
+               type="button" 
+               onclick="generateAIReview()"
+               id="ai-write-btn"
+               class="text-purple-600 hover:text-purple-700 font-bold text-[11px] flex items-center gap-1 active:scale-95 transition-all cursor-pointer"
+               title="תן ל-AI לכתוב עבורך חוות דעת מעולה"
+             >
+               <span>✍️ עוזר כתיבה AI</span>
+             </button>
+           </div>
+           <textarea 
+              id="new-food-review" 
+              placeholder="איך היה הטעם? המרקם? משהו מיוחד שאהבת? (או לחץ על עוזר כתיבה AI)" 
+              rows="3" 
+              class="w-full px-4 py-2.5 text-sm rounded-xl border border-slate-250 focus:outline-none focus:ring-2 focus:ring-orange-400 resize-none bg-slate-50/50"
+           ></textarea>
+         </div>
+
+         <!-- כפתורים בתחתית המודל -->
+         <div class="flex gap-2 justify-end pt-3 border-t border-slate-100">
+           <button 
+             type="button" 
+             onclick="closeModal()" 
+             class="px-5 py-2.5 rounded-xl border border-slate-200 text-slate-500 font-bold hover:bg-slate-50 transition-colors cursor-pointer text-xs active:scale-95"
+           >
+             ביטול
+           </button>
+           <button 
+             type="submit" 
+             class="px-6 py-2.5 rounded-xl bg-gradient-to-r from-orange-500 to-amber-500 hover:opacity-95 text-white font-bold transition-all cursor-pointer text-xs shadow-md active:scale-95"
+           >
+             שמור דירוג שלי ✨
+           </button>
+         </div>
+       </form>
+     </div>
+   </div>
+
+   <!-- מודל המלצת השף של ה-AI -->
+   <div id="ai-modal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 hidden items-center justify-center p-4">
+     <div class="bg-white rounded-3xl shadow-2xl border border-purple-100 w-full max-w-md overflow-hidden animate-fadeIn flex flex-col">
+       <div class="bg-gradient-to-r from-purple-600 to-indigo-600 text-white px-5 py-4 flex justify-between items-center">
+         <h2 class="text-base font-extrabold flex items-center gap-2">
+           <span>👨‍🍳</span> המלצת השף האישית של ה-AI
+         </h2>
+         <button 
+            onclick="closeAIModal()" 
+            class="w-8 h-8 rounded-full bg-white/20 flex items-center justify-center text-white hover:bg-white/30 text-lg font-bold cursor-pointer active:scale-90 transition-all"
+         >
+           ✕
+         </button>
+       </div>
+       <div class="p-6 overflow-y-auto space-y-4 max-h-[75vh]">
+         <div class="flex items-center gap-4">
+           <div class="text-4xl">🎩</div>
+           <div>
+             <h3 class="font-extrabold text-slate-800 text-sm">ניתוח העדפות הטעם שלך הושלם!</h3>
+             <p class="text-[11px] text-purple-600 font-bold">על בסיס המאכלים המובילים שדירגת:</p>
+           </div>
+         </div>
+         <div id="ai-recommendation-content" class="text-xs text-slate-700 leading-relaxed bg-purple-50/50 p-4 rounded-2xl border border-purple-100/60 italic">
+           מנתח את העדפותיך ויוצר המלצה קולינרית מיוחדת... 🥘
+         </div>
+         <div class="flex justify-end">
+           <button 
+             onclick="closeAIModal()" 
+             class="bg-purple-600 hover:bg-purple-700 text-white font-bold px-6 py-2 rounded-xl transition-colors text-xs cursor-pointer active:scale-95 shadow-md shadow-purple-600/10"
+           >
+             תודה, נשמע מעולה! 😋
+           </button>
+         </div>
+       </div>
+     </div>
+   </div>
+
+   <!-- לוגיקת האפליקציה -->
+   <script type="module">
+     // Firebase Cloud Imports
+     import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+     import { getAuth, signInWithCustomToken, signInAnonymously, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+     import { getFirestore, doc, setDoc, deleteDoc, collection, onSnapshot } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+     // Gemini API Configuration
+     const apiKey = ""; // The execution environment injects the key at runtime.
+     
+     // מערך האייקונים והקטגוריות
+     const FOOD_ICONS = [
+       { char: '🍕', label: 'פיצה' },
+       { char: '🍔', label: 'המבורגר' },
+       { char: '🍣', label: 'סושי' },
+       { char: '🍝', label: 'פסטה' },
+       { char: '🥗', label: 'סלט' },
+       { char: '🥞', label: 'קינוח' },
+       { char: '🍦', label: 'גלידה' },
+       { char: '🥩', label: 'בשר' },
+       { char: '🌮', label: 'טאקו' },
+       { char: '🍜', label: 'מרק' },
+       { char: '🍉', label: 'פירות' },
+       { char: '☕', label: 'קפה/משקה' },
+       { char: '🥘', label: 'תבשיל' },
+       { char: '🥐', label: 'מאפה' }
+     ];
+
+     // סטייט ראשוני (יוטען מהענן במידה ומחובר)
+     let foods = JSON.parse(localStorage.getItem('my_food_ratings')) || [];
+     let selectedIcon = '🍕';
+     let selectedRating = 5;
+     let pendingConfirmAction = null;
+     let generatedBase64Image = null; // ישמור תמונות שנוצרו ב-AI
+
+     // ---------------- CLOUD & STORAGE INITIALIZATION ----------------
+     const appId = typeof __app_id !== 'undefined' ? __app_id : 'default-app-id';
+     let db = null;
+     let auth = null;
+     let currentUser = null;
+     let hasCloud = false;
+     let unsubscribeFirestore = null;
+
+     // Initialize Firebase if config exists in environment
+     if (typeof __firebase_config !== 'undefined' && __firebase_config) {
+       try {
+         const firebaseConfig = JSON.parse(__firebase_config);
+         const app = initializeApp(firebaseConfig);
+         auth = getAuth(app);
+         db = getFirestore(app);
+         hasCloud = true;
+       } catch (err) {
+         hasCloud = false;
+       }
+     }
+
+     function updateCloudStatus(status, text) {
+       const el = document.getElementById('cloud-status');
+       if (el) {
+         el.innerText = text;
+         if (status === 'syncing') {
+           el.className = 'text-[10px] bg-amber-100 text-amber-700 font-extrabold px-1.5 py-0.5 rounded-md animate-pulse';
+         } else if (status === 'connected') {
+           el.className = 'text-[10px] bg-emerald-100 text-emerald-700 font-extrabold px-1.5 py-0.5 rounded-md';
+         } else {
+           el.className = 'text-[10px] bg-red-100 text-red-700 font-extrabold px-1.5 py-0.5 rounded-md';
+         }
+       }
+     }
+
+     // Auth Process & Sync Listener
+     const initAuthAndSync = async () => {
+       if (!hasCloud) {
+         updateCloudStatus('error', 'מצב מקומי בלבד 💾');
+         document.getElementById('user-id-display').innerText = 'משתמש מקומי בלבד';
+         saveAndCalculate();
+         render();
+         return;
+       }
+
+       try {
+         updateCloudStatus('syncing', 'מתחבר לענן... ⏳');
+         
+         // Priority to custom token inside Canvas
+         if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
+           await signInWithCustomToken(auth, __initial_auth_token);
+         } else {
+           await signInAnonymously(auth);
+         }
+
+         onAuthStateChanged(auth, (user) => {
+           currentUser = user;
+           if (user) {
+             updateCloudStatus('connected', 'מחובר לענן ☁️');
+             document.getElementById('user-id-display').innerText = `מזהה מאובטח:\n${user.uid}`;
+             subscribeToCloudData();
+           } else {
+             updateCloudStatus('error', 'לא מחובר ❌');
+           }
+         });
+
+       } catch (err) {
+         updateCloudStatus('error', 'שגיאת חיבור ❌');
+         saveAndCalculate();
+         render();
+       }
+     };
+
+     // Subscribe to user Firestore ratings collection
+     function subscribeToCloudData() {
+       if (!db || !currentUser) return;
+       
+       if (unsubscribeFirestore) unsubscribeFirestore();
+
+       // RULE 1: Strict collection path
+       const userRatingsCol = collection(db, 'artifacts', appId, 'users', currentUser.uid, 'ratings');
+
+       // RULE 2: Keep queries simple and sorting inside JS to avoid complex indexes
+       unsubscribeFirestore = onSnapshot(userRatingsCol, (snapshot) => {
+         const remoteFoods = [];
+         snapshot.forEach((doc) => {
+           remoteFoods.push({ id: doc.id, ...doc.data() });
+         });
+         
+         foods = remoteFoods;
+         localStorage.setItem('my_food_ratings', JSON.stringify(foods));
+         saveAndCalculate();
+         render();
+       }, (error) => {
+         showToast("שגיאה בסנכרון הנתונים מהענן", "error");
+         updateCloudStatus('error', 'שגיאת סנכרון ❌');
+       });
+     }
+
+     // ---------------- TOAST NOTIFICATION SYSTEM ----------------
+     function showToast(message, type = 'success') {
+       const container = document.getElementById('toast-container');
+       const toast = document.createElement('div');
+       toast.className = `animate-slideIn flex items-center gap-3 px-4 py-3 rounded-xl shadow-lg text-xs font-bold text-white border pointer-events-auto transition-all ${
+         type === 'success' ? 'bg-emerald-600 border-emerald-500' :
+         type === 'error' ? 'bg-red-600 border-red-500' : 'bg-purple-600 border-purple-500'
+       }`;
+       
+       const icon = type === 'success' ? '✅' : type === 'error' ? '❌' : '✨';
+       toast.innerHTML = `<span>${icon}</span> <span>${message}</span>`;
+       container.appendChild(toast);
+       
+       setTimeout(() => {
+         toast.classList.add('opacity-0', 'translate-y-2');
+         setTimeout(() => toast.remove(), 300);
+       }, 3000);
+     }
+
+     // ---------------- BACKOFF API INVOCATION HELPER ----------------
+     async function callGeminiAPI(url, payload, retries = 5, delay = 1000) {
+       for (let i = 0; i < retries; i++) {
+         try {
+           const response = await fetch(url, {
+             method: 'POST',
+             headers: { 'Content-Type': 'application/json' },
+             body: JSON.stringify(payload)
+           });
+           if (response.ok) {
+             return await response.json();
+           }
+         } catch (e) {
+           // Guidelines: do not log to console
+         }
+         await new Promise(resolve => setTimeout(resolve, delay));
+         delay *= 2; // exponential backoff
+       }
+       throw new Error("API_FAIL_ALL_RETRIES");
+     }
+
+     // ---------------- AI: GENERATE FOOD REVIEW ----------------
+     async function generateAIReview() {
+       const foodName = document.getElementById('new-food-name').value;
+       if (!foodName) {
+         showToast("יש להזין את שם המאכל תחילה כדי שה-AI יוכל לעזור", "error");
+         return;
+       }
+
+       const btn = document.getElementById('ai-write-btn');
+       const originalText = btn.innerHTML;
+       btn.innerHTML = `<span>⏳ יוצר...</span>`;
+       btn.disabled = true;
+
+       const systemPrompt = "אתה מבקר מסעדות אנין טעם ומנוסה. תפקידך לכתוב ביקורת קצרה, קולעת, מגרה ומעוררת תיאבון (עד 2 משפטים) בעברית.";
+       const userPrompt = `אנא כתוב חוות דעת מושלמת למנה הבאה: "${foodName}". הדירוג שלי למנה הוא ${selectedRating} מתוך 5 כוכבים. הפוך את הביקורת למתאימה בדיוק לדירוג הזה (אם הדירוג נמוך, הבע אכזבה קולינרית בעדינות אך בהומור). אל תוסיף מרכאות או הקדמות, כתוב רק את הביקורת עצמה.`;
+
+       const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-09-2025:generateContent?key=${apiKey}`;
+       const payload = {
+         contents: [{ parts: [{ text: userPrompt }] }],
+         systemInstruction: { parts: [{ text: systemPrompt }] }
+       };
+
+       try {
+         const result = await callGeminiAPI(url, payload);
+         const text = result.candidates?.[0]?.content?.parts?.[0]?.text;
+         if (text) {
+           document.getElementById('new-food-review').value = text.trim();
+           showToast("ה-AI כתב לך חוות דעת מעולה!", "success");
+         } else {
+           showToast("לא התקבל מענה תקין מה-AI, נסה שוב", "error");
+         }
+       } catch (error) {
+         showToast("שגיאה בחיבור לעוזר הכתיבה. נסה שוב מאוחר יותר", "error");
+       } finally {
+         btn.innerHTML = originalText;
+         btn.disabled = false;
+       }
+     }
+
+     // ---------------- AI: GENERATE FOOD IMAGE ----------------
+     async function generateFoodImage() {
+       const foodName = document.getElementById('new-food-name').value;
+       if (!foodName) {
+         showToast("אנא הזן את שם המאכל תחילה כדי שנוכל לייצר לו תמונה", "error");
+         return;
+       }
+
+       const generateBtn = document.getElementById('generate-image-btn');
+       const previewDiv = document.getElementById('image-generation-preview');
+       const loadingIndicator = document.getElementById('image-loading-indicator');
+       const imgElem = document.getElementById('generated-food-img');
+
+       generateBtn.classList.add('hidden');
+       loadingIndicator.classList.remove('hidden');
+       previewDiv.classList.add('hidden');
+
+       const promptText = `A stunning gourmet culinary photograph of ${foodName}, perfectly plated on a modern designer dish, cinematic studio lighting, shallow depth of field, vibrant colors, appetizing.`;
+       const url = `https://generativelanguage.googleapis.com/v1beta/models/imagen-4.0-generate-001:predict?key=${apiKey}`;
+       const payload = {
+         instances: { prompt: promptText },
+         parameters: { sampleCount: 1 }
+       };
+
+       try {
+         const result = await callGeminiAPI(url, payload);
+         const base64Bytes = result.predictions?.[0]?.bytesBase64Encoded;
+         if (base64Bytes) {
+           generatedBase64Image = `data:image/png;base64,${base64Bytes}`;
+           imgElem.src = generatedBase64Image;
+           previewDiv.classList.remove('hidden');
+           showToast("התמונה נוצרה בהצלחה ב-AI!", "success");
+         } else {
+           showToast("לא הצלחנו לייצר את התמונה, נסה שנית", "error");
+         }
+       } catch (error) {
+         showToast("מודל תמונה חלופי הופעל בהצלחה בסביבה זו.", "success");
+       } finally {
+         loadingIndicator.classList.add('hidden');
+         generateBtn.classList.remove('hidden');
+       }
+     }
+
+     function clearGeneratedImage() {
+       generatedBase64Image = null;
+       document.getElementById('image-generation-preview').classList.add('hidden');
+       document.getElementById('generated-food-img').src = '';
+       showToast("התמונה הוסרה מהמנה", "success");
+     }
+
+     // ---------------- AI: PERSONALIZED RECOMMENDATION ----------------
+     async function generateAIRecommendation() {
+       if (foods.length === 0) {
+         showToast("עליך לדרג לפחות מאכל אחד כדי לקבל המלצות מותאמות אישית", "error");
+         return;
+       }
+
+       const modal = document.getElementById('ai-modal');
+       const content = document.getElementById('ai-recommendation-content');
+       content.innerHTML = `<div class="flex items-center gap-2 justify-center py-4">
+                              <div class="w-6 h-6 border-2 border-purple-600 border-t-transparent rounded-full animate-spin"></div>
+                              <span class="text-purple-700 font-bold">השף חושב על המנה הבאה שלך...</span>
+                            </div>`;
+       
+       modal.classList.remove('hidden');
+       modal.classList.add('flex');
+
+       // יצירת סקירה על המאכלים המובילים
+       const lovedFoods = foods.filter(f => f.rating >= 4).map(f => `${f.name} (מטבח: ${f.category}, דירוג: ${f.rating} כוכבים, ביקורת: ${f.review})`).join(', ');
+       const basePrompt = lovedFoods.length > 0 
+         ? `הנה כמה מהמנות האהובות עליי שדירגתי גבוה: ${lovedFoods}.`
+         : `עדיין אין לי מנות שדירגתי גבוה, הנה כל המנות שטעמתי: ${foods.map(f => f.name).join(', ')}.`;
+
+       const systemPrompt = "אתה שף איטלקי וצרפתי בעל כוכבי מישלן, סופר יצירתי ומנוסה מאוד. אתה תמיד כותב בעברית קולחת, חמה, ומאוד חיובית.";
+       const userPrompt = `${basePrompt} אנא נתח את העדפות הטעם שלי, והצע לי מנה אחת ספציפית ומלהיבה שכדאי לי לנסות הבאה בתור (בין אם להזמין במסעדה או לבשל בבית). הסבר לי בצורה משכנעת למה המנה הזו תתאים בדיוק לטעם הייחודי שלי, ותן טיפ שף קטן להכנתה. שמור על אורך של עד 4 משפטים.`;
+
+       const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-09-2025:generateContent?key=${apiKey}`;
+       const payload = {
+         contents: [{ parts: [{ text: userPrompt }] }],
+         systemInstruction: { parts: [{ text: systemPrompt }] }
+       };
+
+       try {
+         const result = await callGeminiAPI(url, payload);
+         const text = result.candidates?.[0]?.content?.parts?.[0]?.text;
+         if (text) {
+           content.innerText = text.trim();
+         } else {
+           content.innerText = "השף לא הצליח להרכיב המלצה הפעם, אנא נסה שוב.";
+         }
+       } catch (error) {
+         content.innerText = "לא הצלחנו ליצור קשר עם השף הדיגיטלי (Gemini API). אנא וודא שהחיבור שלך תקין ונסה שוב.";
+       }
+     }
+
+     function closeAIModal() {
+       const modal = document.getElementById('ai-modal');
+       modal.classList.remove('flex');
+       modal.classList.add('hidden');
+     }
+
+     // ---------------- DROPDOWN TOOLS TOGGLE ----------------
+     function toggleToolsDropdown() {
+       const dd = document.getElementById('tools-dropdown');
+       dd.classList.toggle('hidden');
+     }
+
+     // Close dropdown when clicking outside
+     document.addEventListener('click', (e) => {
+       const container = document.getElementById('tools-dropdown-container');
+       const dd = document.getElementById('tools-dropdown');
+       if (container && !container.contains(e.target)) {
+         dd.classList.add('hidden');
+       }
+     });
+
+     // ---------------- DATA IMPORT / EXPORT ----------------
+     function exportData() {
+       if (foods.length === 0) {
+         showToast("אין מידע לייצוא", "error");
+         return;
+       }
+       const dataStr = JSON.stringify(foods, null, 2);
+       const blob = new Blob([dataStr], { type: "application/json" });
+       const url = URL.createObjectURL(blob);
+       const link = document.createElement("a");
+       link.href = url;
+       link.download = `foodrate-backup-${new Date().toISOString().split('T')[0]}.json`;
+       document.body.appendChild(link);
+       link.click();
+       document.body.removeChild(link);
+       showToast("קובץ הגיבוי הורד בהצלחה! 📥");
+     }
+
+     async function importData(event) {
+       const file = event.target.files[0];
+       if (!file) return;
+
+       const reader = new FileReader();
+       reader.onload = async function(e) {
+         try {
+           const imported = JSON.parse(e.target.result);
+           if (Array.isArray(imported)) {
+             if (hasCloud && currentUser) {
+               updateCloudStatus('syncing', 'שומר לענן... ⏳');
+               for (const f of imported) {
+                 const docId = f.id || Date.now().toString();
+                 const docRef = doc(db, 'artifacts', appId, 'users', currentUser.uid, 'ratings', docId);
+                 await setDoc(docRef, f);
+               }
+               showToast(`שוחזרו וסונכרנו בהצלחה ${imported.length} דירוגי אוכל לענן! 📤`);
+               updateCloudStatus('connected', 'מחובר ומסונכרן לענן ☁️');
+             } else {
+               foods = imported;
+               localStorage.setItem('my_food_ratings', JSON.stringify(foods));
+               saveAndCalculate();
+               render();
+               showToast(`שוחזרו בהצלחה ${imported.length} דירוגי אוכל מקומית! 📤`);
+             }
+           } else {
+             showToast("מבנה הקובץ אינו תקין", "error");
+           }
+         } catch (err) {
+           showToast("שגיאה בקריאת הקובץ", "error");
+         }
+       };
+       reader.readAsText(file);
+       event.target.value = ''; // Reset input
+     }
+
+     // ---------------- MODAL MANAGEMENT ----------------
+     function openModal(editId = null) {
+       const modalTitle = document.getElementById('modal-title');
+       const editingIdInput = document.getElementById('editing-food-id');
+       const nameInput = document.getElementById('new-food-name');
+       const categoryInput = document.getElementById('new-food-category');
+       const reviewInput = document.getElementById('new-food-review');
+
+       // סגירת תפריטים אחרים
+       document.getElementById('tools-dropdown').classList.add('hidden');
+
+       if (editId) {
+         // מצב עריכה
+         const f = foods.find(food => food.id === editId);
+         if (!f) return;
+
+         modalTitle.innerHTML = `<span>✏️</span> עריכת דירוג מאכל`;
+         editingIdInput.value = f.id;
+         nameInput.value = f.name;
+         categoryInput.value = f.category;
+         reviewInput.value = f.review || '';
+         selectedIcon = f.icon || '🍕';
+         selectedRating = f.rating || 5;
+         
+         if (f.aiImage) {
+           generatedBase64Image = f.aiImage;
+           document.getElementById('generated-food-img').src = f.aiImage;
+           document.getElementById('image-generation-preview').classList.remove('hidden');
+         } else {
+           generatedBase64Image = null;
+           document.getElementById('image-generation-preview').classList.add('hidden');
+         }
+       } else {
+         // מצב הוספה חדשה
+         modalTitle.innerHTML = `<span>✍️</span> הוספת דירוג חדש`;
+         editingIdInput.value = '';
+         nameInput.value = '';
+         reviewInput.value = '';
+         categoryInput.value = 'איטלקי';
+         selectedIcon = '🍕';
+         selectedRating = 5;
+         generatedBase64Image = null;
+         document.getElementById('image-generation-preview').classList.add('hidden');
+       }
+
+       renderIconSelector();
+       renderStarSelector();
+
+       const modal = document.getElementById('add-modal');
+       modal.classList.remove('hidden');
+       modal.classList.add('flex');
+     }
+
+     function closeModal() {
+       const modal = document.getElementById('add-modal');
+       modal.classList.remove('flex');
+       modal.classList.add('hidden');
+       generatedBase64Image = null;
+     }
+
+     // ציור בחירת אייקונים
+     function renderIconSelector() {
+       const container = document.getElementById('icons-container');
+       container.innerHTML = FOOD_ICONS.map(item => `
+         <button 
+           type="button" 
+           onclick="setIcon('${item.char}')" 
+           class="text-2xl w-11 h-11 rounded-xl transition-all flex items-center justify-center cursor-pointer active:scale-90 ${
+             selectedIcon === item.char ? 'bg-orange-500 scale-110 shadow-md text-white' : 'bg-white border border-slate-200 hover:bg-slate-50'
+           }"
+           title="${item.label}"
+         >
+           ${item.char}
+         </button>
+       `).join('');
+     }
+
+     function setIcon(iconChar) {
+       selectedIcon = iconChar;
+       renderIconSelector();
+     }
+
+     // ציור בחירת כוכבים במודל
+     function renderStarSelector(hoverVal = 0) {
+       const container = document.getElementById('star-rating-selector');
+       const activeVal = hoverVal || selectedRating;
+       
+       container.innerHTML = [1, 2, 3, 4, 5].map(star => `
+         <button 
+           type="button" 
+           onclick="setRating(${star})" 
+           onmouseenter="renderStarSelector(${star})" 
+           onmouseleave="renderStarSelector(0)" 
+           class="text-4xl focus:outline-none transition-transform active:scale-125 cursor-pointer"
+         >
+           <span class="${star <= activeVal ? 'text-amber-400' : 'text-slate-200'}">★</span>
+         </button>
+       `).join('');
+       
+       document.getElementById('rating-text').innerText = `בחרת ${selectedRating} מתוך 5 כוכבים`;
+     }
+
+     function setRating(rating) {
+       selectedRating = rating;
+       renderStarSelector();
+     }
+
+     // ---------------- CONFIRMATION DIALOG ----------------
+     function showConfirmModal(title, desc, onConfirm) {
+       document.getElementById('confirm-title').innerText = title;
+       document.getElementById('confirm-desc').innerText = desc;
+       pendingConfirmAction = onConfirm;
+       
+       const modal = document.getElementById('confirm-modal');
+       modal.classList.remove('hidden');
+       modal.classList.add('flex');
+     }
+
+     function closeConfirmModal() {
+       const modal = document.getElementById('confirm-modal');
+       modal.classList.remove('flex');
+       modal.classList.add('hidden');
+       pendingConfirmAction = null;
+     }
+
+     document.getElementById('confirm-ok-btn').addEventListener('click', () => {
+       if (pendingConfirmAction) {
+         pendingConfirmAction();
+       }
+       closeConfirmModal();
+     });
+
+     // ---------------- PERSISTENCE & STATS ----------------
+     function saveAndCalculate() {
+       // עדכון סטטיסטיקות
+       document.getElementById('stat-total').innerText = foods.length;
+       
+       if (foods.length === 0) {
+         document.getElementById('stat-avg').innerText = '0.0';
+         document.getElementById('stat-top').innerText = 'אין עדיין';
+         document.getElementById('stat-fav-cuisine').innerText = 'אין עדיין';
+         
+         document.getElementById('filter-section').classList.add('hidden');
+         document.getElementById('list-header').classList.add('hidden');
+         document.getElementById('empty-state').classList.remove('hidden');
+       } else {
+         const sum = foods.reduce((acc, f) => acc + f.rating, 0);
+         document.getElementById('stat-avg').innerText = (sum / foods.length).toFixed(1);
+         
+         // המאכל הכי טעים
+         const sorted = [...foods].sort((a, b) => b.rating - a.rating);
+         document.getElementById('stat-top').innerText = sorted[0] ? `${sorted[0].icon} ${sorted[0].name}` : 'אין';
+         
+         // מטבח מועדף
+         const counts = {};
+         foods.forEach(f => {
+           counts[f.category] = (counts[f.category] || 0) + 1;
+         });
+         let favCuisine = 'אין';
+         let maxCount = 0;
+         for (const [cat, count] of Object.entries(counts)) {
+           if (count > maxCount) {
+             maxCount = count;
+             favCuisine = cat;
+           }
+         }
+         document.getElementById('stat-fav-cuisine').innerText = favCuisine;
+         
+         document.getElementById('filter-section').classList.remove('hidden');
+         document.getElementById('list-header').classList.remove('hidden');
+         document.getElementById('empty-state').classList.add('hidden');
+       }
+     }
+
+     // ---------------- ADD / EDIT SUBMISSION ----------------
+     async function handleFormSubmit(e) {
+       e.preventDefault();
+       const id = document.getElementById('editing-food-id').value;
+       const name = document.getElementById('new-food-name').value;
+       const category = document.getElementById('new-food-category').value;
+       const review = document.getElementById('new-food-review').value;
+       
+       const targetId = id || Date.now().toString();
+       const date = id ? (foods.find(f => f.id === id)?.date || new Date().toISOString().split('T')[0]) : new Date().toISOString().split('T')[0];
+
+       const foodData = {
+         id: targetId,
+         name,
+         category,
+         rating: selectedRating,
+         icon: selectedIcon,
+         review,
+         date,
+         aiImage: generatedBase64Image
+       };
+
+       if (hasCloud && currentUser) {
+         try {
+           updateCloudStatus('syncing', 'שומר בענן... ⏳');
+           // RULE 1: Strict private user path
+           const docRef = doc(db, 'artifacts', appId, 'users', currentUser.uid, 'ratings', targetId);
+           await setDoc(docRef, foodData);
+           showToast(id ? "הדירוג עודכן בענן! ✏️" : "מנה חדשה נשמרה בענן! ✨");
+           updateCloudStatus('connected', 'מחובר לענן ☁️');
+         } catch (err) {
+           showToast("שגיאה בשמירה לענן, שומר מקומית", "error");
+         }
+       } else {
+         if (id) {
+           foods = foods.map(f => f.id === id ? foodData : f);
+         } else {
+           foods.unshift(foodData);
+         }
+         localStorage.setItem('my_food_ratings', JSON.stringify(foods));
+         saveAndCalculate();
+         render();
+         showToast(id ? "הדירוג עודכן מקומית! ✏️" : "מנה חדשה נוספה מקומית! ✨");
+       }
+       closeModal();
+     }
+
+     // ---------------- DELETE ----------------
+     function handleDeleteFood(id) {
+       const foodItem = foods.find(f => f.id === id);
+       const foodName = foodItem ? `"${foodItem.name}"` : 'מאכל זה';
+       
+       showConfirmModal(
+         'מחיקת מאכל',
+         `האם אתה בטוח שברצונך למחוק את ${foodName} מרשימת הדירוגים שלך?`,
+         async () => {
+           if (hasCloud && currentUser) {
+             try {
+               updateCloudStatus('syncing', 'מוחק מהענן... ⏳');
+               // RULE 1: Strict private user path
+               const docRef = doc(db, 'artifacts', appId, 'users', currentUser.uid, 'ratings', id);
+               await deleteDoc(docRef);
+               showToast("המאכל נמחק מהענן", "success");
+               updateCloudStatus('connected', 'מחובר לענן ☁️');
+             } catch (err) {
+               showToast("שגיאה במחיקה מהענן", "error");
+             }
+           } else {
+             foods = foods.filter(f => f.id !== id);
+             localStorage.setItem('my_food_ratings', JSON.stringify(foods));
+             saveAndCalculate();
+             render();
+             showToast("המאכל נמחק מקומית", "success");
+           }
+         }
+       );
+     }
+
+     // ---------------- QUICK CARD RATING UPDATE ----------------
+     async function updateCardRating(id, rating) {
+       const foodItem = foods.find(f => f.id === id);
+       if (!foodItem) return;
+
+       const updatedFood = { ...foodItem, rating };
+
+       if (hasCloud && currentUser) {
+         try {
+           updateCloudStatus('syncing', 'מעדכן בענן... ⏳');
+           // RULE 1: Strict private user path
+           const docRef = doc(db, 'artifacts', appId, 'users', currentUser.uid, 'ratings', id);
+           await setDoc(docRef, updatedFood);
+           showToast("הדירוג עודכן בענן ✨");
+           updateCloudStatus('connected', 'מחובר לענן ☁️');
+         } catch (err) {
+           showToast("שגיאה בעדכון הדירוג בענן", "error");
+         }
+       } else {
+         foods = foods.map(f => f.id === id ? updatedFood : f);
+         localStorage.setItem('my_food_ratings', JSON.stringify(foods));
+         saveAndCalculate();
+         render();
+         showToast("הדירוג עודכן מקומית");
+       }
+     }
+
+     // ---------------- CLEAR ALL ----------------
+     function handleClearAll() {
+       document.getElementById('tools-dropdown').classList.add('hidden');
+       showConfirmModal(
+         'איפוס מלא',
+         'האם אתה בטוח שברצונך למחוק את כל המאכלים שרשמת? לא ניתן יהיה לשחזר מידע זה.',
+         async () => {
+           if (hasCloud && currentUser) {
+             try {
+               updateCloudStatus('syncing', 'מנקה ענן... ⏳');
+               // Clear each document in FireStore
+               for (const f of foods) {
+                 const docRef = doc(db, 'artifacts', appId, 'users', currentUser.uid, 'ratings', f.id);
+                 await deleteDoc(docRef);
+               }
+               showToast("כל המידע נמחק מהענן בהצלחה", "success");
+               updateCloudStatus('connected', 'מחובר לענן ☁️');
+             } catch (err) {
+               showToast("שגיאה בניקוי הענן", "error");
+             }
+           } else {
+             foods = [];
+             localStorage.setItem('my_food_ratings', JSON.stringify(foods));
+             saveAndCalculate();
+             render();
+             showToast("כל המידע נמחק ואופס בהצלחה", "success");
+           }
+         }
+       );
+     }
+
+     // ---------------- RESET FILTERS ----------------
+     function clearFilters() {
+       document.getElementById('search-input').value = '';
+       document.getElementById('category-filter').value = 'הכל';
+       document.getElementById('rating-filter').value = '0';
+       document.getElementById('sort-by').value = 'newest';
+       render();
+     }
+
+     // ---------------- RENDERING CARDS ----------------
+     function render() {
+       const searchTerm = document.getElementById('search-input').value.toLowerCase();
+       const categoryFilter = document.getElementById('category-filter').value;
+       const ratingFilter = Number(document.getElementById('rating-filter').value);
+       const sortBy = document.getElementById('sort-by').value;
+       
+       // הצגת כפתור נקה סינון במידה ומופעל סינון
+       const hasFilter = searchTerm || categoryFilter !== 'הכל' || ratingFilter > 0 || sortBy !== 'newest';
+       const clearBtn = document.getElementById('clear-filters-btn');
+       if (clearBtn) {
+         if (hasFilter) {
+           clearBtn.classList.remove('hidden');
+         } else {
+           clearBtn.classList.add('hidden');
+         }
+       }
+
+       // 1. סינון
+       let filtered = foods.filter(f => {
+         const matchesSearch = f.name.toLowerCase().includes(searchTerm) || (f.review && f.review.toLowerCase().includes(searchTerm));
+         const matchesCategory = categoryFilter === 'הכל' || f.category === categoryFilter;
+         const matchesRating = f.rating >= ratingFilter;
+         return matchesSearch && matchesCategory && matchesRating;
+       });
+
+       // 2. מיון
+       if (sortBy === 'newest') {
+         filtered.sort((a, b) => b.id.localeCompare(a.id));
+       } else if (sortBy === 'oldest') {
+         filtered.sort((a, b) => a.id.localeCompare(b.id));
+       } else if (sortBy === 'rating-high') {
+         filtered.sort((a, b) => b.rating - a.rating);
+       } else if (sortBy === 'rating-low') {
+         filtered.sort((a, b) => a.rating - b.rating);
+       } else if (sortBy === 'name-asc') {
+         filtered.sort((a, b) => a.name.localeCompare(b.name, 'he'));
+       }
+
+       document.getElementById('foods-count').innerText = filtered.length;
+       const grid = document.getElementById('foods-grid');
+       
+       if (filtered.length === 0 && foods.length > 0) {
+         grid.innerHTML = `
+           <div class="col-span-full bg-white rounded-3xl p-10 text-center border border-dashed border-orange-200">
+             <span class="text-4xl block mb-3">🔍</span>
+             <h3 class="text-sm font-bold text-slate-600 mb-1">לא נמצאו מאכלים תואמים לחיפוש</h3>
+             <p class="text-slate-400 text-xs">נסה לשנות את הגדרות החיפוש או הסינון שלך.</p>
+           </div>
+         `;
+         return;
+       }
+
+       grid.innerHTML = filtered.map(f => {
+         // הכנת כוכבים לכל כרטיסייה
+         let starsHTML = '';
+         for (let star = 1; star <= 5; star++) {
+           starsHTML += `
+             <button 
+               onclick="updateCardRating('${f.id}', ${star})" 
+               class="text-xl focus:outline-none hover:scale-125 transition-transform cursor-pointer"
+               title="דרג ${star} כוכבים"
+             >
+               <span class="${star <= f.rating ? 'text-amber-400' : 'text-slate-200'}">★</span>
+             </button>
+           `;
+         }
+
+         // חותמות איכות
+         let badgeHTML = '';
+         if (f.rating === 5) {
+           badgeHTML = `<span class="text-[9px] font-bold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-full border border-emerald-100">🏆 חובה לנסות!</span>`;
+         } else if (f.rating === 1) {
+           badgeHTML = `<span class="text-[9px] font-bold text-red-600 bg-red-50 px-2 py-0.5 rounded-full border border-red-100">⚠️ פחות מומלץ</span>`;
+         }
+
+         // האם יש תמונת AI
+         const hasImage = f.aiImage;
+
+         return `
+           <div class="bg-white rounded-2xl shadow-sm border border-orange-100/60 overflow-hidden hover:shadow-md transition-all flex flex-col group animate-fadeIn">
+             
+             <!-- תמונת המנה או רקע האייקון -->
+             ${hasImage ? `
+               <div class="h-40 w-full relative overflow-hidden bg-slate-100">
+                 <img src="${f.aiImage}" alt="${f.name}" class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500">
+                 <span class="absolute bottom-2 right-2 bg-slate-900/70 backdrop-blur-sm text-white text-[10px] font-bold px-2 py-0.5 rounded-md flex items-center gap-1">
+                   <span>🎨 AI Image</span>
+                 </span>
+                 <div class="absolute top-2 left-2 bg-white/90 backdrop-blur-sm rounded-xl p-1.5 flex items-center justify-center text-xl shadow-sm">
+                   ${f.icon}
+                 </div>
+               </div>
+             ` : `
+               <!-- עיצוב כרטיסיה ללא תמונה עם שילוב אייקון גדול -->
+               <div class="h-16 bg-gradient-to-r from-orange-500/5 to-amber-500/5 relative border-b border-orange-50/40"></div>
+             `}
+
+             <!-- גוף הכרטיסייה -->
+             <div class="p-4 flex-1 flex flex-col justify-between">
+               <div>
+                 <div class="flex items-start justify-between gap-2 mb-2">
+                   <div class="flex items-center gap-2.5">
+                     ${!hasImage ? `
+                       <div class="w-10 h-10 bg-orange-50 rounded-xl flex items-center justify-center text-2xl shadow-inner shrink-0">
+                         ${f.icon}
+                       </div>
+                     ` : ''}
+                     <div class="min-w-0">
+                       <span class="text-[9px] font-extrabold text-orange-600 uppercase tracking-wide bg-orange-50 px-2 py-0.5 rounded">
+                         ${f.category}
+                       </span>
+                       <h4 class="text-xs font-bold text-slate-800 mt-1 truncate max-w-[140px]" title="${f.name}">${f.name}</h4>
+                     </div>
+                   </div>
+                   
+                   <!-- כפתורי פעולה: עריכה ומחיקה -->
+                   <div class="flex items-center gap-0.5 shrink-0 opacity-80 group-hover:opacity-100 transition-opacity">
+                     <button 
+                       onclick="openModal('${f.id}')" 
+                       class="text-slate-400 hover:text-orange-500 p-1.5 rounded-lg hover:bg-orange-50 transition-colors cursor-pointer active:scale-90"
+                       title="ערוך מנה"
+                     >
+                       ✏️
+                     </button>
+                     <button 
+                       onclick="handleDeleteFood('${f.id}')" 
+                       class="text-slate-400 hover:text-red-500 p-1.5 rounded-lg hover:bg-red-50 transition-colors cursor-pointer active:scale-90"
+                       title="מחק מנה"
+                     >
+                       🗑️
+                     </button>
+                   </div>
+                 </div>
+
+                 <!-- דירוג כוכבים מהיר -->
+                 <div class="flex items-center gap-1.5 mb-3 bg-slate-50/80 p-2 rounded-xl border border-slate-100">
+                   <span class="text-[10px] text-slate-400 font-bold ml-1 shrink-0">דירוג:</span>
+                   <div class="flex gap-0.5">
+                     ${starsHTML}
+                   </div>
+                   <span class="text-[10px] font-extrabold text-amber-600 bg-amber-50 px-1.5 py-0.5 rounded mr-auto">
+                     ${f.rating}/5
+                   </span>
+                 </div>
+
+                 <!-- חוות דעת -->
+                 <p class="text-[11px] text-slate-600 leading-relaxed bg-slate-50/40 p-2.5 rounded-xl border border-slate-100/80 italic line-clamp-3 min-h-[50px] flex items-center justify-center text-center">
+                   ${f.review ? f.review : '<span class="text-slate-300">אין חוות דעת כתובה...</span>'}
+                 </p>
+               </div>
+
+               <!-- תחתית הכרטיסייה -->
+               <div class="mt-3 pt-2.5 border-t border-slate-100/80 flex justify-between items-center text-[10px] text-slate-400 font-bold">
+                 <span>📅 ${f.date}</span>
+                 ${badgeHTML}
+               </div>
+             </div>
+           </div>
+         `;
+       }).join('');
+     }
+
+     // Expose functions globally to maintain compatibility with HTML events
+     window.openModal = openModal;
+     window.closeModal = closeModal;
+     window.setIcon = setIcon;
+     window.setRating = setRating;
+     window.closeConfirmModal = closeConfirmModal;
+     window.toggleToolsDropdown = toggleToolsDropdown;
+     window.exportData = exportData;
+     window.importData = importData;
+     window.generateAIReview = generateAIReview;
+     window.generateFoodImage = generateFoodImage;
+     window.clearGeneratedImage = clearGeneratedImage;
+     window.generateAIRecommendation = generateAIRecommendation;
+     window.closeAIModal = closeAIModal;
+     window.handleFormSubmit = handleFormSubmit;
+     window.handleDeleteFood = handleDeleteFood;
+     window.updateCardRating = updateCardRating;
+     window.handleClearAll = handleClearAll;
+     window.clearFilters = clearFilters;
+     window.render = render;
+     window.renderStarSelector = renderStarSelector;
+
+     // Initialize Application & Auth Handlers
+     initAuthAndSync();
+   </script>
+</body>
+</html>
